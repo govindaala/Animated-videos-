@@ -1,16 +1,91 @@
 import { writeFile } from "node:fs/promises";
-const story=(process.env.STORY_TEXT??"").trim(),key=process.env.GEMINI_API_KEY;
-const style=process.env.VISUAL_STYLE??"auto",seconds=Number(process.env.SECONDS_PER_SCENE??5);
-if(!story)throw Error("Story is empty.");if(story.length>18000)throw Error("Maximum story length is 18,000 characters.");if(!key)throw Error("GEMINI_API_KEY secret is missing.");if(![4,5,6,8].includes(seconds))throw Error("Invalid scene duration.");
-const prompt="Turn this story into a chronological illustrated video storyboard. Return ONLY JSON with {title,summary,scenes:[{narration,background,objects:[{type,label,color,x,y,size,action}]}]}. Make 4-12 scenes, 2-7 objects each. Types: person,animal,building,tree,vehicle,sun,moon,cloud,mountain,house,book,heart,star,table,cup,ball,generic. x/y percentages 5-95; size 8-32. Short labels only. Preserve key events and ending; don't invent major plot. Keep narration in the story language. Visual treatment: "+style+". Story:\n"+story;
-const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:.35,maxOutputTokens:12000,thinkingConfig:{thinkingLevel:"LOW"}}})});
-const data=await res.json();if(!res.ok)throw Error("Gemini API "+res.status+": "+JSON.stringify(data).slice(0,1500));
-const raw=data.candidates?.[0]?.content?.parts?.map(p=>p.text??"").join("")??"";let board;
-try{board=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));}catch{throw Error("Gemini returned invalid JSON: "+raw.slice(0,700));}
-if(!Array.isArray(board.scenes)||board.scenes.length<4||board.scenes.length>12)throw Error("Storyboard must contain 4-12 scenes.");
-const types=new Set(["person","animal","building","tree","vehicle","sun","moon","cloud","mountain","house","book","heart","star","table","cup","ball","generic"]);
-for(let i=0;i<board.scenes.length;i++){const s=board.scenes[i];if(!s.narration||!Array.isArray(s.objects)||s.objects.length<2||s.objects.length>7)throw Error("Invalid scene "+(i+1));s.background=/^#[0-9a-f]{6}$/i.test(s.background??"")?s.background:"#f4efe5";s.objects=s.objects.map(o=>({type:types.has(o.type)?o.type:"generic",label:String(o.label??"").slice(0,18),color:/^#[0-9a-f]{6}$/i.test(o.color??"")?o.color:"#3976a8",x:Math.max(5,Math.min(95,Number(o.x)||50)),y:Math.max(12,Math.min(88,Number(o.y)||55)),size:Math.max(8,Math.min(32,Number(o.size)||18)),action:String(o.action??"stand")}));}
-board.title=String(board.title??"My Story").slice(0,80);board.summary=String(board.summary??"").slice(0,240);
-const out={...board,secondsPerScene:seconds,visualStyle:style};
-await writeFile("src/generated-story.ts","// Generated storyboard.\nexport const STORYBOARD = "+JSON.stringify(out,null,2)+" as const;\n");
-console.log("Storyboard ready: "+board.title+" ("+board.scenes.length+" scenes).");
+
+const story = (process.env.STORY_TEXT ?? "").trim();
+const key = process.env.GEMINI_API_KEY;
+const style = process.env.VISUAL_STYLE ?? "auto";
+const seconds = Number(process.env.SECONDS_PER_SCENE ?? 5);
+
+if (!story) throw Error("Story is empty.");
+if (story.length > 18000) throw Error("Maximum story length is 18,000 characters.");
+if (!key) throw Error("GEMINI_API_KEY secret is missing.");
+if (![4, 5, 6, 8].includes(seconds)) throw Error("Invalid scene duration.");
+
+const types = new Set(["person","animal","building","tree","vehicle","sun","moon","cloud","mountain","house","book","heart","star","table","cup","ball","generic"]);
+const basePrompt = `Turn this story into a chronological illustrated video storyboard.
+Return ONLY valid JSON: { "title": "...", "summary": "...", "scenes": [
+{ "narration": "non-empty sentence in the story language", "background": "#RRGGBB",
+"objects": [{"type":"person","label":"short","color":"#RRGGBB","x":50,"y":55,"size":18,"action":"stand"}] } ] }.
+Create 4-12 scenes, and EVERY scene MUST have non-empty narration and 2-7 objects.
+Allowed types: person, animal, building, tree, vehicle, sun, moon, cloud, mountain, house, book, heart, star, table, cup, ball, generic.
+x/y are numbers 5-95; size is 8-32. Keep labels short. Preserve key events and ending; do not invent major plot.
+Visual treatment: ${style}. Story language must be preserved. Story:\n${story}`;
+
+async function askGemini(prompt) {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 12000, thinkingConfig: { thinkingLevel: "LOW" } }
+    })
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error("Gemini API " + response.status + ": " + JSON.stringify(data).slice(0, 1500));
+  const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+  try {
+    return JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, ""));
+  } catch {
+    throw Error("Gemini returned invalid JSON: " + raw.slice(0, 500));
+  }
+}
+
+function validateAndNormalize(board) {
+  if (!Array.isArray(board?.scenes) || board.scenes.length < 4 || board.scenes.length > 12) {
+    throw Error("Storyboard must contain 4-12 scenes.");
+  }
+  for (let i = 0; i < board.scenes.length; i++) {
+    const scene = board.scenes[i];
+    if (typeof scene?.narration !== "string" || !scene.narration.trim()) {
+      throw Error("Scene " + (i + 1) + " has missing narration.");
+    }
+    if (!Array.isArray(scene.objects)) throw Error("Scene " + (i + 1) + " has no objects array.");
+    // Recover from minor model formatting errors instead of failing the whole video.
+    scene.objects = scene.objects.slice(0, 7);
+    while (scene.objects.length < 2) {
+      scene.objects.push({ type: "generic", label: "Scene detail", color: "#3976a8", x: 50 + scene.objects.length * 8, y: 60, size: 16, action: "stand" });
+    }
+    scene.background = /^#[0-9a-f]{6}$/i.test(scene.background ?? "") ? scene.background : "#f4efe5";
+    scene.objects = scene.objects.map((o, index) => ({
+      type: types.has(o?.type) ? o.type : "generic",
+      label: String(o?.label ?? (index === 0 ? "Main subject" : "Scene detail")).slice(0, 18),
+      color: /^#[0-9a-f]{6}$/i.test(o?.color ?? "") ? o.color : "#3976a8",
+      x: Math.max(5, Math.min(95, Number(o?.x) || 50)),
+      y: Math.max(12, Math.min(88, Number(o?.y) || 55)),
+      size: Math.max(8, Math.min(32, Number(o?.size) || 18)),
+      action: String(o?.action ?? "stand")
+    }));
+  }
+  board.title = String(board.title ?? "My Story").slice(0, 80);
+  board.summary = String(board.summary ?? "").slice(0, 240);
+  return board;
+}
+
+let board, lastError;
+for (let attempt = 1; attempt <= 3; attempt++) {
+  try {
+    const prompt = attempt === 1 ? basePrompt :
+      basePrompt + "\n\nIMPORTANT REPAIR: Your previous JSON failed validation: " + lastError +
+      ". Regenerate the COMPLETE storyboard as valid JSON. Every scene must have narration and 2-7 objects. Do not omit any scene.";
+    board = validateAndNormalize(await askGemini(prompt));
+    console.log("Storyboard accepted on attempt " + attempt + ".");
+    break;
+  } catch (error) {
+    lastError = error.message;
+    console.log("Storyboard attempt " + attempt + " failed: " + lastError);
+    if (attempt === 3) throw Error("Storyboard generation failed after 3 attempts: " + lastError);
+  }
+}
+
+const output = { ...board, secondsPerScene: seconds, visualStyle: style };
+await writeFile("src/generated-story.ts", "// Generated storyboard.\nexport const STORYBOARD = " + JSON.stringify(output, null, 2) + " as const;\n");
+console.log("Storyboard ready: " + board.title + " (" + board.scenes.length + " scenes).");
