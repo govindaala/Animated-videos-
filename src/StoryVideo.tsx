@@ -11,16 +11,22 @@ const Shape:React.FC<{o:Obj;f:number;style:string}> = ({o,f,style}) => {
   const moveY=action==="jump" ? -Math.abs(Math.sin(f/7))*42 : action==="rise" ? -Math.sin(f/12)*30 : action==="grow" ? -Math.sin(f/12)*18 : action==="speak" ? Math.sin(f/5)*7 : 0;
   const scale=action==="grow" ? 1+Math.max(0,Math.sin(f/12))*.18 : action==="shine" ? 1+Math.sin(f/7)*.09 : 1+Math.sin(f/10)*.012;
   const rotation=action==="shake" ? Math.sin(f/2)*8 : action==="tilt" ? Math.sin(f/14)*9 : action==="pour" ? -18+Math.sin(f/12)*5 : action==="open" ? Math.sin(f/12)*30 : 0;
-  const renderSize=Math.max(190,Math.min(290,o.size*7.8));
+  const renderSize=Math.max(210,Math.min(320,o.size*8.8));
   const px=o.x*10, py=o.y*12.5;
-  const common={fill:o.color,stroke:style==="chalkboard"?"#fff4d6":"#263342",strokeWidth:style==="pixel-art"?4:2.5};
+  const common={fill:o.color,stroke:style==="chalkboard"?"#fff4d6":"#211832",strokeWidth:style==="cel-anime-80s"?5:style==="pixel-art"?4:3,strokeLinejoin:"round" as const};
   let shape:React.ReactNode;
   switch(o.type){
     case "person":
       shape=<g>
-        <circle cx="50" cy="22" r="15" {...common}/>
+        <ellipse cx="50" cy="104" rx="31" ry="7" fill="#211832" opacity=".22"/>
         <path d="M28 94 L32 48 Q50 39 68 48 L72 94Z" {...common}/>
-        <path d={action==="raise"?"M35 57 L12 25 M65 57 L87 25":"M35 57 L14 79 M65 57 L86 79"} stroke={common.stroke} strokeWidth="8" strokeLinecap="round"/>
+        <path d="M34 91 L28 119 M66 91 L72 119" stroke="#211832" strokeWidth="11" strokeLinecap="round"/>
+        <path d={action==="raise"?"M35 57 L12 25 M65 57 L87 25":action==="speak"?"M35 57 L12 45 M65 57 L87 45":"M35 57 L14 79 M65 57 L86 79"} stroke={common.stroke} strokeWidth="10" strokeLinecap="round"/>
+        <circle cx="50" cy="22" r="16" fill={o.color==="#795548"?"#b9784f":"#d69a72"} stroke="#211832" strokeWidth="4"/>
+        <path d="M31 17 Q33 -2 51 1 Q68 0 70 18 L62 15 L42 15Z" fill="#493126" stroke="#211832" strokeWidth="3"/>
+        <path d="M27 10 Q50 -2 73 10 L76 16 L24 16Z" fill="#c28a42" stroke="#211832" strokeWidth="3"/>
+        <path d="M43 24 Q46 27 49 24 M55 24 Q58 27 61 24" fill="none" stroke="#211832" strokeWidth="2.5"/>
+        <path d={action==="cry"?"M43 33 Q50 27 57 33":"M43 32 Q50 37 57 32"} fill="none" stroke="#211832" strokeWidth="3"/>
         <path d="M39 22 Q43 25 47 22 M56 22 Q60 25 64 22" fill="none" stroke="#263342" strokeWidth="2.5"/>
         <path d={action==="cry"?"M43 30 Q50 24 57 30":"M43 31 Q50 35 57 31"} fill="none" stroke="#263342" strokeWidth="2.5"/>
       </g>;break;
@@ -53,7 +59,11 @@ const Shape:React.FC<{o:Obj;f:number;style:string}> = ({o,f,style}) => {
 };
 
 const SceneView:React.FC<{scene:Scene;index:number;style:string;duration:number}> = (p) => {
-  const f=useCurrentFrame();
+  const rawFrame=useCurrentFrame();
+  const f=Math.floor(rawFrame/3)*3;
+  const pan=rawFrame*.28;
+  const jitterX=Math.sin(f*.17)*1.4;
+  const jitterY=Math.cos(f*.13)*1.2;
   const fade=1;
   const dark=p.style==="chalkboard"||p.style==="pixel-art";
   const fixed:Record<string,string>={"paper-cut":"#f0e1c8","chalkboard":"#203b35","pixel-art":"#17233d","watercolor":"#e8e4dc","clay-3d":"#e9e4dc"};
@@ -61,17 +71,30 @@ const SceneView:React.FC<{scene:Scene;index:number;style:string;duration:number}
   const filter=p.style==="paper-cut"?"drop-shadow(6px 8px 0 rgba(70,45,25,.22))":p.style==="watercolor"?"blur(.35px) saturate(.82)":p.style==="clay-3d"?"drop-shadow(4px 7px 3px rgba(35,30,25,.28)) saturate(1.12)":p.style==="pixel-art"?"contrast(1.2)":"none";
   return <AbsoluteFill style={{backgroundColor:background,opacity:fade,overflow:"hidden"}}>
     <svg width="100%" height="100%" viewBox="0 0 1000 1250" style={{filter,imageRendering:p.style==="pixel-art"?"pixelated":"auto"}}>
-      <defs><linearGradient id="sceneSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={p.scene.background}/><stop offset="1" stopColor="#dce9e8"/></linearGradient></defs>
+      <defs>
+        <linearGradient id="sceneSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#241653"/><stop offset="34%" stopColor="#7d327f"/><stop offset="65%" stopColor="#e66a78"/><stop offset="100%" stopColor="#ffd39a"/></linearGradient>
+        <linearGradient id="animeGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9c805d"/><stop offset="1" stopColor="#30264a"/></linearGradient>
+        <filter id="animePaint" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".008 .025" numOctaves="2" seed="21" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="10"/><feGaussianBlur stdDeviation="1.1"/></filter>
+        <filter id="animeBloom" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+        <filter id="animeGrain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .8 0 0 0 0 .72 0 0 0 0 .8 0 0 0 .22 0"/></filter>
+      </defs>
       <rect width="1000" height="1250" fill="url(#sceneSky)"/>
-      <circle cx="850" cy="170" r="70" fill="#ffd166" opacity=".9"/>
-      <path d="M0 760 Q180 610 360 740 T720 710 T1000 730 V1250 H0Z" fill="#9bbd88" opacity=".9"/>
-      <path d="M0 920 Q250 850 500 930 T1000 900 V1250 H0Z" fill="#76a85e"/>
-      <path d="M0 920 H1000" stroke="#e0c17b" strokeWidth="12" opacity=".7"/>
-      <g fill="#fff" opacity=".72"><ellipse cx="150" cy="170" rx="58" ry="22"/><ellipse cx="192" cy="160" rx="40" ry="28"/><ellipse cx="230" cy="175" rx="52" ry="20"/><ellipse cx="600" cy="260" rx="55" ry="20"/><ellipse cx="640" cy="248" rx="40" ry="25"/></g>
+      <circle cx="820" cy="360" r="260" fill="#ffdca2" opacity=".62" filter="url(#animeBloom)"/>
+      <g filter="url(#animePaint)" transform={`translate(${-pan*.25} 0)`}>
+        <path d="M-30 520 Q180 420 360 510 T740 490 T1060 520" fill="none" stroke="#ffb18b" strokeWidth="55" opacity=".62"/>
+        <path d="M-20 620 Q200 520 440 620 T900 600" fill="none" stroke="#f58a87" strokeWidth="42" opacity=".65"/>
+      </g>
+      <g transform={`translate(${-pan*.45} 0)`}>
+        {p.scene.objects.some(o=>o.type==="building") ?
+          <g>{[0,1,2,3,4].map(i=><g key={i}><path d={`M${i*220-20} 520 V${270+(i%2)*90} L${i*220+95} ${220+(i%2)*90} L${i*220+210} ${270+(i%2)*90} V520Z`} fill={i%2?"#30234d":"#49315d"} stroke="#211832" strokeWidth="7"/>{[0,1,2,3].map(k=><rect key={k} x={i*220+25+(k%2)*75} y={300+(k>>1)*72+(i%2)*40} width="28" height="36" fill="#ffd18a" opacity=".85"/>)}</g>)}</g>
+          : <g>{[0,1,2,3,4,5].map(i=><path key={i} d={`M${i*210-100} 820 Q${i*210+40} 600 ${i*210+190} 820`} fill="none" stroke={i%2?"#53634e":"#64764f"} strokeWidth="70" opacity=".7"/>)}</g>}
+      </g>
+      <path d="M0 800 Q240 710 480 805 T1000 780 V1250 H0Z" fill="url(#animeGround)" stroke="#211832" strokeWidth="8"/>
+      {p.scene.objects.some(o=>o.type==="house") ? <g><path d="M90 810 L500 490 L910 810Z" fill="#8b4652" stroke="#211832" strokeWidth="12"/><rect x="160" y="790" width="680" height="300" fill="#c17b68" stroke="#211832" strokeWidth="12"/><rect x="430" y="860" width="140" height="230" fill="#49304b" stroke="#211832" strokeWidth="8"/><rect x="230" y="850" width="120" height="100" fill="#f7c68b" stroke="#211832" strokeWidth="8"/></g> : null}
       {p.scene.objects.some(o=>o.type==="building") ? <g><rect x="80" y="230" width="840" height="550" rx="18" fill="#d8e1e7" stroke="#526777" strokeWidth="12"/><rect x="140" y="300" width="720" height="220" fill="#b8d9e8" stroke="#526777" strokeWidth="10"/>{[0,1,2,3].map(i=><path key={i} d={`M${180+i*165} 300 V520`} stroke="#526777" strokeWidth="8"/>)}<rect x="120" y="650" width="760" height="100" fill="#8b5e3c"/></g> : null}
       {p.scene.objects.some(o=>o.type==="house") ? <g><path d="M0 930 H1000 V1250 H0Z" fill="#b78d69"/><rect x="80" y="190" width="250" height="240" fill="#b9e4f3" stroke="#7b5137" strokeWidth="20"/><path d="M205 190 V430 M80 310 H330" stroke="#7b5137" strokeWidth="12"/></g> : null}
       {p.style==="chalkboard"&&<path d="M40 80 H960 M40 1170 H960" stroke="#e7dfc3" strokeWidth="4" opacity=".35"/>}
-      {p.scene.objects.map((o,i)=><Shape key={i} o={o} f={f} style={p.style}/>)}
+      <g transform={`translate(${jitterX} ${jitterY})`}>{p.scene.objects.map((o,i)=><Shape key={i} o={o} f={f} style="cel-anime-80s"/>)}</g><rect width="1000" height="1250" filter="url(#animeGrain)" opacity=".22"/>
     </svg>
     <div style={{position:"absolute",left:65,right:65,bottom:105,textAlign:"center",fontSize:40,fontWeight:700,color:"#fff",fontFamily:"Noto Sans Devanagari, sans-serif",lineHeight:1.4,background:"rgba(18,35,48,.88)",borderRadius:22,padding:"18px 24px",textShadow:"0 2px 3px #111"}}>{p.scene.narration}</div>
     <div style={{position:"absolute",top:40,left:55,right:55,display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:700,color:dark?"#fff4d6":"#263342"}}><span style={{fontFamily:"Noto Sans Devanagari, sans-serif"}}>{STORYBOARD.title}</span><span>{p.index+1}/{STORYBOARD.scenes.length}</span></div>
@@ -81,7 +104,7 @@ const SceneView:React.FC<{scene:Scene;index:number;style:string;duration:number}
 export const StoryVideo:React.FC=()=>{
   const {fps}=useVideoConfig();
   const frames=STORYBOARD.secondsPerScene*fps;
-  const style:string=STORYBOARD.visualStyle==="auto"?"flat-vector":String(STORYBOARD.visualStyle);
+  const style:string=STORYBOARD.visualStyle==="auto"?"cel-anime-80s":String(STORYBOARD.visualStyle);
   return <AbsoluteFill>{STORYBOARD.scenes.map((s,i)=><Sequence key={i} from={i*frames} durationInFrames={frames}><SceneView scene={s as unknown as Scene} index={i} style={style} duration={frames}/></Sequence>)}</AbsoluteFill>;
 };
 export const STORY_DURATION=STORYBOARD.scenes.length*STORYBOARD.secondsPerScene*30;
