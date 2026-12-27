@@ -10,7 +10,7 @@ if (story.length > 18000) throw Error("Maximum story length is 18,000 characters
 if (!key) throw Error("GEMINI_API_KEY secret is missing.");
 if (![4, 5, 6, 8].includes(seconds)) throw Error("Invalid scene duration.");
 
-const types = new Set(["person","animal","building","tree","vehicle","sun","moon","cloud","mountain","house","book","heart","star","table","cup","ball","generic"]);
+const types = new Set(["person","animal","building","tree","vehicle","sun","moon","cloud","mountain","house","book","document","file","heart","star","table","cup","ball","bridge","envelope","fish","money","cash","sack","bag","microphone","river","generic"]);
 const basePrompt = `Turn this story into a chronological illustrated video storyboard.
 Return ONLY valid JSON: { "title": "...", "summary": "...", "scenes": [
 { "narration": "non-empty sentence in the story language", "background": "#RRGGBB",
@@ -62,7 +62,7 @@ function validateAndNormalize(board) {
       x: Math.max(5, Math.min(95, Number(o?.x) || 50)),
       y: Math.max(12, Math.min(88, Number(o?.y) || 55)),
       size: Math.max(8, Math.min(32, Number(o?.size) || 18)),
-      action: String(o?.action ?? "stand")
+      action: ["stand","walk","speak","cry","jump","rise","grow","shake","tilt","raise","open","pour","shine"].includes(String(o?.action ?? "")) ? String(o.action) : "stand"
     }));
   }
   board.title = String(board.title ?? "My Story").slice(0, 80);
