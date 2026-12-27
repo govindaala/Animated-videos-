@@ -26,6 +26,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Install Hindi font for video captions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
       - uses: actions/setup-node@v4
         with:
           node-version: 20
