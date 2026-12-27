@@ -1,0 +1,88 @@
+name: Story to Animated Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: "Paste your complete story here (Hindi or English)"
+        required: true
+        type: string
+      visual_style:
+        description: "Visual style"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - flat-vector
+          - paper-cut
+          - chalkboard
+          - pixel-art
+          - anime-inspired
+          - watercolor
+      seconds_per_scene:
+        description: "Approximate seconds per scene"
+        required: true
+        default: "5"
+        type: choice
+        options: ["4", "5", "6", "8"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: story-video-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check AI key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Add GEMINI_API_KEY in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Convert story into a scene plan
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STORY: ${{ inputs.story }}
+          VISUAL_STYLE: ${{ inputs.visual_style }}
+          SECONDS_PER_SCENE: ${{ inputs.seconds_per_scene }}
+        run: node scripts/generate-story.mjs
+
+      - name: Type-check project
+        run: npm run check
+
+      - name: Render MP4
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts story-video out/story-video.mp4 \
+            --codec=h264 --pixel-format=yuv420p --crf=19 --scale=1 --log=error
+
+      - name: Upload video and storyboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-video-${{ github.run_number }}
+          path: |
+            out/story-video.mp4
+            out/storyboard.json
+          if-no-files-found: error
+          retention-days: 14
