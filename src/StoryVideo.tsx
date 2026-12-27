@@ -48,7 +48,7 @@ const Shape:React.FC<{o:Obj;f:number;style:string}> = ({o,f,style}) => {
   }
   return <g transform={`translate(${px-renderSize/2+moveX},${py-renderSize/2+moveY}) rotate(${rotation} ${renderSize/2} ${renderSize/2}) scale(${scale})`}>
     <g transform={`scale(${renderSize/100})`}>{shape}</g>
-    {o.label ? <text x={renderSize/2} y={renderSize+19} textAnchor="middle" fontSize="17" fontWeight="700" fill={style==="chalkboard"?"#fff4d6":"#263342"} stroke={style==="chalkboard"?"#203b35":"#f4efe5"} strokeWidth="3" paintOrder="stroke">{o.label.slice(0,16)}</text> : null}
+    {o.label ? <text x={renderSize/2} y={renderSize+19} textAnchor="middle" fontSize="25" fontWeight="800" fill={style==="chalkboard"?"#fff4d6":"#263342"} stroke={style==="chalkboard"?"#203b35":"#f4efe5"} strokeWidth="3" paintOrder="stroke">{o.label.slice(0,16)}</text> : null}
   </g>;
 };
 
@@ -74,7 +74,7 @@ const SceneView:React.FC<{scene:Scene;index:number;style:string;duration:number}
       {p.scene.objects.map((o,i)=><Shape key={i} o={o} f={f} style={p.style}/>)}
     </svg>
     <div style={{position:"absolute",left:65,right:65,bottom:105,textAlign:"center",fontSize:40,fontWeight:700,color:"#fff",fontFamily:"Noto Sans Devanagari, sans-serif",lineHeight:1.4,background:"rgba(18,35,48,.88)",borderRadius:22,padding:"18px 24px",textShadow:"0 2px 3px #111"}}>{p.scene.narration}</div>
-    <div style={{position:"absolute",top:40,left:55,right:55,display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:700,color:dark?"#fff4d6":"#263342"}}><span>{STORYBOARD.title}</span><span>{p.index+1}/{STORYBOARD.scenes.length}</span></div>
+    <div style={{position:"absolute",top:40,left:55,right:55,display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:700,color:dark?"#fff4d6":"#263342"}}><span style={{fontFamily:"Noto Sans Devanagari, sans-serif"}}>{STORYBOARD.title}</span><span>{p.index+1}/{STORYBOARD.scenes.length}</span></div>
   </AbsoluteFill>;
 };
 
