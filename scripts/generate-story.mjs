@@ -83,5 +83,5 @@ plan.width = 1080;
 plan.height = 1350;
 fs.mkdirSync("out", { recursive: true });
 fs.writeFileSync("out/storyboard.json", JSON.stringify(plan, null, 2));
-fs.writeFileSync(path.join("src", "generated-story.ts"), "export const GENERATED_STORY = " + JSON.stringify(plan) + " as unknown as { title: string; style: string; secondsPerScene: number; fps: number; width: number; height: number; scenes: { heading: string; caption: string; setting: string; elements: { kind: string; label: string; x: number; y: number; size: number; color: string; action: string }[] }[] };\\n");
+fs.writeFileSync(path.join("src", "generated-story.ts"), "export const GENERATED_STORY = " + JSON.stringify(plan) + " as unknown as { title: string; style: string; secondsPerScene: number; fps: number; width: number; height: number; scenes: { heading: string; caption: string; setting: string; elements: { kind: string; label: string; x: number; y: number; size: number; color: string; action: string }[] }[] };");
 console.log(`Storyboard ready: ${plan.title} — ${plan.scenes.length} scenes, ${plan.scenes.length * secondsPerScene}s, style ${plan.style}.`);
