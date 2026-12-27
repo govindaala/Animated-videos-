@@ -12,13 +12,14 @@ if (![4, 5, 6, 8].includes(seconds)) throw Error("Invalid scene duration.");
 
 const types = new Set(["person","animal","building","tree","vehicle","sun","moon","cloud","mountain","house","book","document","file","heart","star","table","cup","ball","bridge","envelope","fish","money","cash","sack","bag","microphone","river","generic"]);
 const basePrompt = `Turn this story into a chronological illustrated video storyboard.
-Return ONLY valid JSON: { "title": "...", "summary": "...", "scenes": [
-{ "narration": "non-empty sentence in the story language", "background": "#RRGGBB",
-"objects": [{"type":"person","label":"short","color":"#RRGGBB","x":50,"y":55,"size":18,"action":"stand"}] } ] }.
-Create 4-12 scenes, and EVERY scene MUST have non-empty narration and 2-7 objects.
-Allowed types: person, animal, building, tree, vehicle, sun, moon, cloud, mountain, house, book, heart, star, table, cup, ball, generic.
-x/y are numbers 5-95; size is 8-32. Keep labels short. Preserve key events and ending; do not invent major plot.
-Visual treatment: ${style}. Story language must be preserved. Story:\n${story}`;
+Return ONLY valid JSON: { "title": "...", "summary": "...", "scenes": [{ "narration": "non-empty sentence in the story language", "background": "#RRGGBB", "objects": [{"type":"person","label":"short visible label","color":"#RRGGBB","x":50,"y":55,"size":24,"action":"speak"}] }] }.
+Create 5-12 scenes when the story has enough events; every scene MUST have non-empty narration and 3-7 objects.
+Allowed types: person, animal, building, tree, vehicle, sun, moon, cloud, mountain, house, book, document, file, heart, star, table, cup, ball, bridge, envelope, fish, money, cash, sack, bag, microphone, river, generic.
+Actions may be stand, walk, speak, cry, jump, rise, grow, shake, tilt, raise, open, pour, shine.
+x/y are numbers 8-92; size is 18-32. Keep labels short and visually meaningful.
+IMPORTANT STORY COVERAGE: create a separate scene for every major event or joke/punchline. Do not omit named characters, important objects, cause-and-effect, or the ending. Use specific objects (bridge, envelope, file, money, cement sacks, fish, microphone) when the story mentions them, instead of generic symbols. Preserve key spoken lines and events in the original story language; do not over-compress the story. Make scenes visually distinct with suitable background colors and clear foreground contrast. Do not invent major plot.
+Visual treatment: ${style}. Story language must be preserved. Story:
+${story}`;
 
 async function askGemini(prompt) {
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
