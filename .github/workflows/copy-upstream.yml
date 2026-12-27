@@ -3,8 +3,6 @@ name: Copy animation-styles upstream
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/copy-upstream.yml"
   workflow_dispatch:
 
 permissions:
