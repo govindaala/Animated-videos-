@@ -1,0 +1,47 @@
+name: Copy animation-styles upstream
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/copy-upstream.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copy-animation-styles
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Clone original repository
+        run: |
+          git clone --depth 1 https://github.com/deenukhan/animation-styles.git /tmp/animation-styles
+
+      - name: Copy all source files
+        run: |
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/copy-upstream.yml' \
+            /tmp/animation-styles/ ./
+
+      - name: Commit and push complete copy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Source is already up to date."
+            exit 0
+          fi
+          git commit -m "Copy deenukhan/animation-styles"
+          git push origin HEAD:main
