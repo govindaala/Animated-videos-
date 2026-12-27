@@ -7,11 +7,11 @@ type Scene={narration:string;background:string;objects:readonly Obj[]};
 
 const Shape:React.FC<{o:Obj;f:number;style:string}> = ({o,f,style}) => {
   const action=o.action.toLowerCase();
-  const moveX=action==="walk" ? Math.sin(f/8)*18 : action==="shake" ? Math.sin(f/2)*7 : 0;
-  const moveY=action==="jump" ? -Math.abs(Math.sin(f/7))*22 : action==="rise" ? -Math.sin(f/12)*16 : action==="grow" ? -Math.sin(f/12)*10 : 0;
-  const scale=action==="grow" ? 1+Math.max(0,Math.sin(f/12))*.12 : 1+Math.sin(f/10)*.018;
-  const rotation=action==="shake" ? Math.sin(f/2)*5 : action==="tilt" ? Math.sin(f/14)*4 : 0;
-  const renderSize=Math.max(72,Math.min(160,o.size*4.6));
+  const moveX=action==="walk" ? Math.sin(f/8)*34 : action==="shake" ? Math.sin(f/2)*12 : 0;
+  const moveY=action==="jump" ? -Math.abs(Math.sin(f/7))*42 : action==="rise" ? -Math.sin(f/12)*30 : action==="grow" ? -Math.sin(f/12)*18 : action==="speak" ? Math.sin(f/5)*7 : 0;
+  const scale=action==="grow" ? 1+Math.max(0,Math.sin(f/12))*.18 : action==="shine" ? 1+Math.sin(f/7)*.09 : 1+Math.sin(f/10)*.012;
+  const rotation=action==="shake" ? Math.sin(f/2)*8 : action==="tilt" ? Math.sin(f/14)*9 : action==="pour" ? -18+Math.sin(f/12)*5 : action==="open" ? Math.sin(f/12)*30 : 0;
+  const renderSize=Math.max(190,Math.min(290,o.size*7.8));
   const px=o.x*10, py=o.y*12.5;
   const common={fill:o.color,stroke:style==="chalkboard"?"#fff4d6":"#263342",strokeWidth:style==="pixel-art"?4:2.5};
   let shape:React.ReactNode;
@@ -54,17 +54,26 @@ const Shape:React.FC<{o:Obj;f:number;style:string}> = ({o,f,style}) => {
 
 const SceneView:React.FC<{scene:Scene;index:number;style:string;duration:number}> = (p) => {
   const f=useCurrentFrame();
-  const fade=interpolate(f,[0,12,p.duration-12,p.duration],[0,1,1,0],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
+  const fade=1;
   const dark=p.style==="chalkboard"||p.style==="pixel-art";
   const fixed:Record<string,string>={"paper-cut":"#f0e1c8","chalkboard":"#203b35","pixel-art":"#17233d","watercolor":"#e8e4dc","clay-3d":"#e9e4dc"};
   const background=p.style==="flat-vector" ? p.scene.background : (fixed[p.style]||p.scene.background);
   const filter=p.style==="paper-cut"?"drop-shadow(6px 8px 0 rgba(70,45,25,.22))":p.style==="watercolor"?"blur(.35px) saturate(.82)":p.style==="clay-3d"?"drop-shadow(4px 7px 3px rgba(35,30,25,.28)) saturate(1.12)":p.style==="pixel-art"?"contrast(1.2)":"none";
   return <AbsoluteFill style={{backgroundColor:background,opacity:fade,overflow:"hidden"}}>
     <svg width="100%" height="100%" viewBox="0 0 1000 1250" style={{filter,imageRendering:p.style==="pixel-art"?"pixelated":"auto"}}>
+      <defs><linearGradient id="sceneSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={p.scene.background}/><stop offset="1" stopColor="#dce9e8"/></linearGradient></defs>
+      <rect width="1000" height="1250" fill="url(#sceneSky)"/>
+      <circle cx="850" cy="170" r="70" fill="#ffd166" opacity=".9"/>
+      <path d="M0 760 Q180 610 360 740 T720 710 T1000 730 V1250 H0Z" fill="#9bbd88" opacity=".9"/>
+      <path d="M0 920 Q250 850 500 930 T1000 900 V1250 H0Z" fill="#76a85e"/>
+      <path d="M0 920 H1000" stroke="#e0c17b" strokeWidth="12" opacity=".7"/>
+      <g fill="#fff" opacity=".72"><ellipse cx="150" cy="170" rx="58" ry="22"/><ellipse cx="192" cy="160" rx="40" ry="28"/><ellipse cx="230" cy="175" rx="52" ry="20"/><ellipse cx="600" cy="260" rx="55" ry="20"/><ellipse cx="640" cy="248" rx="40" ry="25"/></g>
+      {p.scene.objects.some(o=>o.type==="building") ? <g><rect x="80" y="230" width="840" height="550" rx="18" fill="#d8e1e7" stroke="#526777" strokeWidth="12"/><rect x="140" y="300" width="720" height="220" fill="#b8d9e8" stroke="#526777" strokeWidth="10"/>{[0,1,2,3].map(i=><path key={i} d={`M${180+i*165} 300 V520`} stroke="#526777" strokeWidth="8"/>)}<rect x="120" y="650" width="760" height="100" fill="#8b5e3c"/></g> : null}
+      {p.scene.objects.some(o=>o.type==="house") ? <g><path d="M0 930 H1000 V1250 H0Z" fill="#b78d69"/><rect x="80" y="190" width="250" height="240" fill="#b9e4f3" stroke="#7b5137" strokeWidth="20"/><path d="M205 190 V430 M80 310 H330" stroke="#7b5137" strokeWidth="12"/></g> : null}
       {p.style==="chalkboard"&&<path d="M40 80 H960 M40 1170 H960" stroke="#e7dfc3" strokeWidth="4" opacity=".35"/>}
       {p.scene.objects.map((o,i)=><Shape key={i} o={o} f={f} style={p.style}/>)}
     </svg>
-    <div style={{position:"absolute",left:65,right:65,bottom:105,textAlign:"center",fontSize:34,fontWeight:700,color:dark?"#fff4d6":"#263342",fontFamily:p.style==="pixel-art"?"monospace":"Arial",lineHeight:1.25,textShadow:dark?"0 2px 4px #111":"0 1px 1px #fff"}}>{p.scene.narration}</div>
+    <div style={{position:"absolute",left:65,right:65,bottom:105,textAlign:"center",fontSize:40,fontWeight:700,color:"#fff",fontFamily:"Noto Sans Devanagari, sans-serif",lineHeight:1.4,background:"rgba(18,35,48,.88)",borderRadius:22,padding:"18px 24px",textShadow:"0 2px 3px #111"}}>{p.scene.narration}</div>
     <div style={{position:"absolute",top:40,left:55,right:55,display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:700,color:dark?"#fff4d6":"#263342"}}><span>{STORYBOARD.title}</span><span>{p.index+1}/{STORYBOARD.scenes.length}</span></div>
   </AbsoluteFill>;
 };
