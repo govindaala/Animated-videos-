@@ -1,0 +1,57 @@
+name: Story to Animated Video
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: Paste the complete story (Hindi or English, max 18,000 characters)
+        required: true
+        type: string
+      visual_style:
+        description: Visual treatment
+        required: true
+        default: auto
+        type: choice
+        options: [auto, flat-vector, paper-cut, chalkboard, pixel-art, watercolor, clay-3d]
+      seconds_per_scene:
+        description: Seconds per scene
+        required: true
+        default: "5"
+        type: choice
+        options: ["4", "5", "6", "8"]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate storyboard with Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STORY_TEXT: ${{ inputs.story }}
+          VISUAL_STYLE: ${{ inputs.visual_style }}
+          SECONDS_PER_SCENE: ${{ inputs.seconds_per_scene }}
+        run: node scripts/generate-story.mjs
+      - name: TypeScript validation
+        run: npm run check
+      - name: Render MP4
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts story-video out/story-video.mp4 --codec=h264 --pixel-format=yuv420p --crf=20 --muted
+      - name: Save storyboard JSON
+        run: node -e "const fs=require('fs');const s=fs.readFileSync('src/generated-story.ts','utf8').replace(/^.*?= /s,'').replace(/ as const;?$/,'');fs.writeFileSync('out/storyboard.json',JSON.stringify(JSON.parse(s),null,2))"
+      - name: Upload video and storyboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-video
+          path: |
+            out/story-video.mp4
+            out/storyboard.json
+          retention-days: 14
