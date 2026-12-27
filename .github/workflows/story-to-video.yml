@@ -41,10 +41,8 @@ jobs:
           VISUAL_STYLE: ${{ inputs.visual_style }}
           SECONDS_PER_SCENE: ${{ inputs.seconds_per_scene }}
         run: node scripts/generate-story.mjs
-      - name: Register story composition and validate
-        run: |
-          node -e "const fs=require('fs');const p='src/Root.tsx';let s=fs.readFileSync(p,'utf8');if(!s.includes('StoryVideo')){s=s.replace('import { FILMS } from \"./films\";','import { FILMS } from \"./films\";\\nimport { StoryVideo, STORY_DURATION } from \"./StoryVideo\";');s=s.replace('  <>','  <>\\n    <Composition id=\"story-video\" component={StoryVideo} durationInFrames={STORY_DURATION} fps={FPS} width={W} height={H} />');fs.writeFileSync(p,s)}"
-          npm run check
+      - name: Validate project
+        run: npm run check
       - name: Render MP4
         run: |
           mkdir -p out
