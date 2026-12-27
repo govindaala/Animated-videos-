@@ -46,7 +46,18 @@ jobs:
           mkdir -p out
           npx remotion render src/index.ts story-video out/story-video.mp4 --codec=h264 --pixel-format=yuv420p --crf=20 --muted
       - name: Save storyboard JSON
-        run: node -e "const fs=require('fs');const s=fs.readFileSync('src/generated-story.ts','utf8').replace(/^.*?= /s,'').replace(/ as const;?$/,'');fs.writeFileSync('out/storyboard.json',JSON.stringify(JSON.parse(s),null,2))"
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+          const source = await readFile("src/generated-story.ts", "utf8");
+          const marker = "export const STORYBOARD = ";
+          const start = source.indexOf(marker);
+          const end = source.lastIndexOf(" as const;");
+          if (start < 0 || end < 0 || end <= start) throw new Error("Could not locate generated storyboard data.");
+          const storyboard = JSON.parse(source.slice(start + marker.length, end).trim());
+          await writeFile("out/storyboard.json", JSON.stringify(storyboard, null, 2));
+          console.log("Saved storyboard JSON.");
+          NODE
       - name: Upload video and storyboard
         uses: actions/upload-artifact@v4
         with:
